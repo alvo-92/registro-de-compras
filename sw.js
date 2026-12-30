@@ -3,7 +3,7 @@
  * Garante carregamento instantâneo e funcionamento offline no Android.
  */
 
-const CACHE_NAME = 'cartao-sheets-pwa-v1';
+const CACHE_NAME = 'cartao-sheets-pwa-v2';
 
 const APP_SHELL_ASSETS = [
   './',

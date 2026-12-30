@@ -1,5 +1,6 @@
 /**
- * Tela de Configurações: conexão Google Sheets, múltiplas planilhas, cartões, pessoas e tema.
+ * Tela de Configurações: conexão Google Sheets, modo Dashboard mensal/tabela única,
+ * múltiplas planilhas, cartões, pessoas frequentes e tema.
  */
 
 import { store, CARD_COLORS } from '../state/store.js';
@@ -93,6 +94,10 @@ export function renderSettingsView(root, { canInstallPwa, onInstallPwa, onThemeC
               const isActive = sheet.id === activeSheet.id;
               const extractedId = extractSpreadsheetId(sheet.spreadsheetIdOrUrl);
               const openUrl = buildSpreadsheetUrl(extractedId);
+              const modeLabel =
+                (sheet.syncMode || 'dashboard_mensal') === 'dashboard_mensal'
+                  ? 'Dashboard mensal + log'
+                  : 'Tabela única';
               return `
                 <div class="preset-item ${isActive ? 'active' : ''}">
                   <button type="button" class="preset-info" data-select-sheet="${escapeHtml(sheet.id)}">
@@ -101,11 +106,7 @@ export function renderSettingsView(root, { canInstallPwa, onInstallPwa, onThemeC
                       <span>${escapeHtml(sheet.alias)}</span>
                     </div>
                     <div class="preset-sub">
-                      Aba: ${escapeHtml(sheet.sheetName || 'Compras')} • ${
-                        extractedId
-                          ? `ID: ${escapeHtml(extractedId.slice(0, 18))}...`
-                          : 'Usar planilha vinculada ao script'
-                      }
+                      ${escapeHtml(modeLabel)} • Log: ${escapeHtml(sheet.sheetName || 'Registro_App')}
                     </div>
                   </button>
                   <div class="row-gap">
@@ -145,7 +146,7 @@ export function renderSettingsView(root, { canInstallPwa, onInstallPwa, onThemeC
                 id="sheet-alias"
                 type="text"
                 class="input input-sm"
-                placeholder="Ex: Finanças Pessoais 2026"
+                placeholder="Ex: Dashboard de Gastos 2027"
                 value="${escapeHtml(editingSheet ? editingSheet.alias : '')}"
               />
             </div>
@@ -155,18 +156,29 @@ export function renderSettingsView(root, { canInstallPwa, onInstallPwa, onThemeC
                 id="sheet-url"
                 type="text"
                 class="input input-sm"
-                placeholder="Cole o link https://docs.google.com/spreadsheets/d/... ou deixe vazio para planilha vinculada"
+                placeholder="https://docs.google.com/spreadsheets/d/..."
                 value="${escapeHtml(editingSheet ? editingSheet.spreadsheetIdOrUrl : '')}"
               />
             </div>
             <div class="field-group">
-              <label class="field-label" for="sheet-tab-name">Nome da aba</label>
+              <label class="field-label" for="sheet-sync-mode">Modo de gravação</label>
+              <select id="sheet-sync-mode" class="select input-sm">
+                <option value="dashboard_mensal" ${
+                  (editingSheet?.syncMode || 'dashboard_mensal') === 'dashboard_mensal' ? 'selected' : ''
+                }>Dashboard mensal (aba do cartão + log completo)</option>
+                <option value="tabela_unica" ${
+                  editingSheet?.syncMode === 'tabela_unica' ? 'selected' : ''
+                }>Tabela única (apenas 1 aba vertical)</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="sheet-tab-name">Nome da aba de histórico (log)</label>
               <input
                 id="sheet-tab-name"
                 type="text"
                 class="input input-sm"
-                placeholder="Compras"
-                value="${escapeHtml(editingSheet ? editingSheet.sheetName : 'Compras')}"
+                placeholder="Registro_App"
+                value="${escapeHtml(editingSheet ? editingSheet.sheetName : 'Registro_App')}"
               />
             </div>
             <div class="row-gap mt-12">
@@ -210,30 +222,33 @@ export function renderSettingsView(root, { canInstallPwa, onInstallPwa, onThemeC
 
       <details class="code-details">
         <summary>
-          <span>Como conectar (código Google Apps Script)</span>
+          <span>Como conectar (código Google Apps Script v2.0)</span>
           ${icons.chevronDown(16)}
         </summary>
         <div class="code-details-body">
           <ol>
-            <li>Abra sua planilha no Google Sheets e clique em <strong>Extensões → Apps Script</strong> (ou acesse <strong>script.google.com</strong>).</li>
-            <li>Apague o conteúdo inicial, cole o código abaixo e salve.</li>
+            <li>Abra sua planilha <strong>Dashboard de Gastos 2027</strong> e clique em <strong>Extensões → Apps Script</strong>.</li>
+            <li>Apague o conteúdo inicial, cole o código v2.0 abaixo e salve.</li>
             <li>Clique em <strong>Implantar → Nova implantação → App da Web</strong>.</li>
             <li>Em <strong>Executar como</strong> deixe <em>Eu</em> e em <strong>Quem pode acessar</strong> escolha <em>Qualquer pessoa</em>.</li>
             <li>Autorize e cole a URL terminada em <code>/exec</code> no campo acima!</li>
           </ol>
-          <pre class="code-preview">${escapeHtml(APPS_SCRIPT_CODE.slice(0, 650))}\n... (código completo copiado no botão abaixo)</pre>
+          <pre class="code-preview">${escapeHtml(APPS_SCRIPT_CODE.slice(0, 680))}\n... (código completo copiado no botão abaixo)</pre>
           <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-script" style="width:100%">
-            ${icons.copy(15)} Copiar código completo do Apps Script
+            ${icons.copy(15)} Copiar código completo do Apps Script v2.0
           </button>
         </div>
       </details>
     </section>
 
-    <!-- 2. Gerenciar Cartões -->
+    <!-- 2. Gerenciar Cartões / Abas -->
     <section class="card">
       <div class="card-title-row">
-        <h2 class="card-title">${icons.creditCard(18)} Meus Cartões</h2>
+        <h2 class="card-title">${icons.creditCard(18)} Cartões e Abas de Destino</h2>
       </div>
+      <p class="field-hint" style="margin-top:-4px;margin-bottom:10px">
+        No modo Dashboard mensal, o nome deve corresponder exatamente ao nome da aba na planilha.
+      </p>
 
       <div class="manage-list">
         ${state.cards
@@ -265,19 +280,19 @@ export function renderSettingsView(root, { canInstallPwa, onInstallPwa, onThemeC
       <div class="sub-panel">
         <div class="field-group">
           <label class="field-label" for="input-card-name">
-            ${editingCard ? `Editando "${escapeHtml(editingCard.name)}"` : 'Adicionar cartão'}
+            ${editingCard ? `Editando "${escapeHtml(editingCard.name)}"` : 'Adicionar cartão / aba'}
           </label>
           <input
             id="input-card-name"
             type="text"
             class="input input-sm"
-            placeholder="Ex: Nubank Ultravioleta, XP, Itaú..."
+            placeholder="Ex: Itaú, BBrasil, Picpay, Nubank..."
             value="${escapeHtml(editingCard ? editingCard.name : '')}"
             maxlength="32"
           />
         </div>
         <div class="field-group mt-8">
-          <span class="field-label">Cor do cartão</span>
+          <span class="field-label">Cor</span>
           <div class="color-swatches">
             ${CARD_COLORS.map(
               (hex) => `
@@ -311,7 +326,7 @@ export function renderSettingsView(root, { canInstallPwa, onInstallPwa, onThemeC
         <h2 class="card-title">${icons.users(18)} Pessoas Frequentes</h2>
       </div>
       <p class="field-hint" style="margin-top:-4px;margin-bottom:10px">
-        Aparecem como sugestões rápidas nos campos "Para quem" e "Dividido".
+        Aparecem como sugestões rápidas em "Para quem" e "Dividido".
       </p>
       <div class="chip-list">
         ${state.people
@@ -334,7 +349,7 @@ export function renderSettingsView(root, { canInstallPwa, onInstallPwa, onThemeC
           .join('')}
       </div>
       <div class="inline-add-row">
-        <input id="input-new-person" type="text" class="input input-sm" placeholder="Adicionar pessoa (ex: Ana, Mãe...)" />
+        <input id="input-new-person" type="text" class="input input-sm" placeholder="Adicionar pessoa..." />
         <button type="button" class="btn btn-secondary btn-sm" id="btn-add-person">
           ${icons.plus(15)} Adicionar
         </button>
@@ -372,10 +387,8 @@ export function renderSettingsView(root, { canInstallPwa, onInstallPwa, onThemeC
     </section>
   `;
 
-  // --- Eventos ---
   root.querySelector('#btn-install-pwa')?.addEventListener('click', onInstallPwa);
 
-  // Salvar URL e token automaticamente ao sair do campo
   root.querySelector('#input-script-url')?.addEventListener('change', (e) => {
     store.updateSettings({ scriptUrl: e.target.value.trim() });
     uiState.testResult = null;
@@ -388,7 +401,6 @@ export function renderSettingsView(root, { canInstallPwa, onInstallPwa, onThemeC
     showToast('Token salvo!', 'success', 2000);
   });
 
-  // Planilhas presets
   root.querySelectorAll('[data-select-sheet]').forEach((btn) => {
     btn.addEventListener('click', () => {
       store.setActiveSheet(btn.dataset.selectSheet);
@@ -431,12 +443,14 @@ export function renderSettingsView(root, { canInstallPwa, onInstallPwa, onThemeC
   root.querySelector('#btn-save-sheet-preset')?.addEventListener('click', () => {
     const alias = root.querySelector('#sheet-alias')?.value || '';
     const spreadsheetIdOrUrl = root.querySelector('#sheet-url')?.value || '';
-    const sheetName = root.querySelector('#sheet-tab-name')?.value || 'Compras';
+    const sheetName = root.querySelector('#sheet-tab-name')?.value || 'Registro_App';
+    const syncMode = root.querySelector('#sheet-sync-mode')?.value || 'dashboard_mensal';
     store.upsertSheetPreset({
       id: uiState.editingSheetId,
       alias,
       spreadsheetIdOrUrl,
-      sheetName
+      sheetName,
+      syncMode
     });
     uiState.showSheetForm = false;
     uiState.editingSheetId = null;
@@ -445,7 +459,6 @@ export function renderSettingsView(root, { canInstallPwa, onInstallPwa, onThemeC
     onChanged();
   });
 
-  // Testar conexão
   root.querySelector('#btn-test-connection')?.addEventListener('click', async () => {
     const scriptUrl = root.querySelector('#input-script-url')?.value.trim() || '';
     const scriptToken = root.querySelector('#input-script-token')?.value.trim() || '';
@@ -461,13 +474,16 @@ export function renderSettingsView(root, { canInstallPwa, onInstallPwa, onThemeC
         scriptUrl,
         scriptToken,
         spreadsheetIdOrUrl: currentSheet.spreadsheetIdOrUrl,
-        sheetName: currentSheet.sheetName
+        sheetName: currentSheet.sheetName,
+        syncMode: currentSheet.syncMode
       });
+      const tabsText =
+        Array.isArray(res.availableSheets) && res.availableSheets.length > 0
+          ? ` Abas detectadas: ${res.availableSheets.join(', ')}.`
+          : '';
       uiState.testResult = {
         ok: true,
-        message: `Conectado com sucesso à planilha "${res.spreadsheetName}" (aba "${res.sheetName}"${
-          res.sheetExists ? ' pronta' : ' será criada automaticamente no 1º lançamento'
-        }).`
+        message: `Conectado à planilha "${res.spreadsheetName}"!${tabsText}`
       };
       haptic(20);
       showToast('Conexão com Google Sheets confirmada!', 'success');
@@ -483,24 +499,28 @@ export function renderSettingsView(root, { canInstallPwa, onInstallPwa, onThemeC
     }
   });
 
-  // Copiar código Apps Script
   root.querySelector('#btn-copy-script')?.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(APPS_SCRIPT_CODE);
       haptic(15);
-      showToast('Código Code.gs copiado!', 'success');
+      showToast('Código Code.gs v2.0 copiado!', 'success');
     } catch {
-      showToast('Não foi possível copiar automaticamente. Abra o arquivo google-apps-script/Code.gs.', 'warning');
+      showToast('Não foi possível copiar automaticamente. Abra google-apps-script/Code.gs.', 'warning');
     }
   });
 
-  // Cartões
   root.querySelectorAll('[data-pick-color]').forEach((btn) => {
     btn.addEventListener('click', () => {
       uiState.selectedCardColor = btn.dataset.pickColor;
       if (uiState.editingCardId) {
         const card = store.getState().cards.find((c) => c.id === uiState.editingCardId);
-        if (card) store.updateCard(card.id, root.querySelector('#input-card-name')?.value || card.name, uiState.selectedCardColor);
+        if (card) {
+          store.updateCard(
+            card.id,
+            root.querySelector('#input-card-name')?.value || card.name,
+            uiState.selectedCardColor
+          );
+        }
       }
       renderSettingsView(root, { canInstallPwa, onInstallPwa, onThemeChange, onChanged });
     });
@@ -524,7 +544,7 @@ export function renderSettingsView(root, { canInstallPwa, onInstallPwa, onThemeC
   root.querySelector('#btn-save-card')?.addEventListener('click', () => {
     const name = root.querySelector('#input-card-name')?.value.trim() || '';
     if (!name) {
-      showToast('Digite o nome do cartão.', 'warning');
+      showToast('Digite o nome do cartão ou aba.', 'warning');
       return;
     }
     if (uiState.editingCardId) {
@@ -533,21 +553,20 @@ export function renderSettingsView(root, { canInstallPwa, onInstallPwa, onThemeC
       showToast('Cartão atualizado!', 'success');
     } else {
       store.addCard(name, uiState.selectedCardColor);
-      showToast(`Cartão "${name}" adicionado!`, 'success');
+      showToast(`"${name}" adicionado!`, 'success');
     }
     onChanged();
   });
 
   root.querySelectorAll('[data-delete-card]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      if (confirm('Excluir este cartão?')) {
+      if (confirm('Excluir este cartão/aba?')) {
         store.deleteCard(btn.dataset.deleteCard);
         onChanged();
       }
     });
   });
 
-  // Pessoas frequentes
   const addPerson = () => {
     const input = root.querySelector('#input-new-person');
     const name = input?.value.trim() || '';
@@ -572,7 +591,6 @@ export function renderSettingsView(root, { canInstallPwa, onInstallPwa, onThemeC
     });
   });
 
-  // Tema
   root.querySelectorAll('[data-theme-choice]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const theme = btn.dataset.themeChoice;
@@ -583,7 +601,6 @@ export function renderSettingsView(root, { canInstallPwa, onInstallPwa, onThemeC
     });
   });
 
-  // Limpar histórico sincronizado
   root.querySelector('#btn-clear-synced')?.addEventListener('click', () => {
     if (confirm('Limpar os itens já sincronizados do histórico local? (Nada será apagado no Google Sheets.)')) {
       store.clearSyncedHistory();

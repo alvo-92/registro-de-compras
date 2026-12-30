@@ -1,20 +1,23 @@
 /**
  * Gerenciador de estado local com persistência em localStorage.
+ * Pré-configurado para a planilha "Dashboard de Gastos 2027" (Gravação Dupla Inteligente).
  */
 
 import { extractSpreadsheetId } from '../utils/sheetsUrl.js';
 
-const STORAGE_KEY = 'cartao_sheets_pwa_v1';
+const STORAGE_KEY = 'cartao_sheets_pwa_v2';
+const LEGACY_STORAGE_KEY = 'cartao_sheets_pwa_v1';
 
 export const CARD_COLORS = [
-  '#820ad1', // Roxo (Nubank)
   '#ec7000', // Laranja (Itaú)
-  '#ff7a00', // Inter
-  '#2563eb', // Azul
-  '#059669', // Esmeralda
-  '#dc2626', // Vermelho
-  '#db2777', // Rosa
-  '#475569'  // Grafite (C6 / Black)
+  '#eab308', // Amarelo (BBrasil)
+  '#10b981', // Verde (Picpay)
+  '#2563eb', // Azul (Caixa)
+  '#dc2626', // Vermelho (Bradesco)
+  '#009ee3', // Azul Claro (MP)
+  '#475569', // Grafite (C&A)
+  '#8b5cf6', // Roxo (Despesas Fixas)
+  '#db2777'  // Rosa (Despesas Variáveis)
 ];
 
 function uid(prefix = 'id') {
@@ -26,52 +29,77 @@ const DEFAULT_STATE = {
     scriptUrl: '',
     scriptToken: '',
     theme: 'auto', // 'auto' | 'dark' | 'light'
-    activeSheetId: 'sheet_default',
+    activeSheetId: 'sheet_dashboard_2027',
     sheets: [
       {
-        id: 'sheet_default',
-        alias: 'Planilha Principal',
-        spreadsheetIdOrUrl: '',
-        sheetName: 'Compras'
+        id: 'sheet_dashboard_2027',
+        alias: 'Dashboard de Gastos 2027',
+        spreadsheetIdOrUrl:
+          'https://docs.google.com/spreadsheets/d/1PbeSxPpNppZl0Np_QcfwHf33lJGOzhuhdqdxT9dKlWA/edit',
+        sheetName: 'Registro_App',
+        syncMode: 'dashboard_mensal' // 'dashboard_mensal' | 'tabela_unica'
       }
     ]
   },
   cards: [
-    { id: 'card_nubank', name: 'Nubank', color: '#820ad1' },
     { id: 'card_itau', name: 'Itaú', color: '#ec7000' },
-    { id: 'card_inter', name: 'Inter', color: '#ff7a00' },
-    { id: 'card_c6', name: 'C6 Bank', color: '#475569' }
+    { id: 'card_bbrasil', name: 'BBrasil', color: '#eab308' },
+    { id: 'card_picpay', name: 'Picpay', color: '#10b981' },
+    { id: 'card_caixa', name: 'Caixa', color: '#2563eb' },
+    { id: 'card_bradesco', name: 'Bradesco', color: '#dc2626' },
+    { id: 'card_mp', name: 'MP', color: '#009ee3' },
+    { id: 'card_cea', name: 'C&A', color: '#475569' },
+    { id: 'card_fixas', name: 'Despesas Fixas', color: '#8b5cf6' },
+    { id: 'card_variaveis', name: 'Despesas Variáveis', color: '#db2777' }
   ],
-  people: ['Eu', 'Casa', 'Família'],
-  lastCardId: 'card_nubank',
+  people: ['Alexandre', 'Paloma'],
+  lastCardId: 'card_itau',
   history: []
 };
 
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return structuredClone(DEFAULT_STATE);
-    const parsed = JSON.parse(raw);
-    return {
-      settings: {
-        ...DEFAULT_STATE.settings,
-        ...(parsed.settings || {}),
-        sheets:
-          Array.isArray(parsed.settings?.sheets) && parsed.settings.sheets.length > 0
-            ? parsed.settings.sheets
-            : structuredClone(DEFAULT_STATE.settings.sheets)
-      },
-      cards:
-        Array.isArray(parsed.cards) && parsed.cards.length > 0
-          ? parsed.cards
-          : structuredClone(DEFAULT_STATE.cards),
-      people:
-        Array.isArray(parsed.people) && parsed.people.length > 0
-          ? parsed.people
-          : structuredClone(DEFAULT_STATE.people),
-      lastCardId: parsed.lastCardId || parsed.cards?.[0]?.id || 'card_nubank',
-      history: Array.isArray(parsed.history) ? parsed.history : []
-    };
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        settings: {
+          ...DEFAULT_STATE.settings,
+          ...(parsed.settings || {}),
+          sheets:
+            Array.isArray(parsed.settings?.sheets) && parsed.settings.sheets.length > 0
+              ? parsed.settings.sheets.map((s) => ({
+                  syncMode: 'dashboard_mensal',
+                  ...s
+                }))
+              : structuredClone(DEFAULT_STATE.settings.sheets)
+        },
+        cards:
+          Array.isArray(parsed.cards) && parsed.cards.length > 0
+            ? parsed.cards
+            : structuredClone(DEFAULT_STATE.cards),
+        people:
+          Array.isArray(parsed.people) && parsed.people.length > 0
+            ? parsed.people
+            : structuredClone(DEFAULT_STATE.people),
+        lastCardId: parsed.lastCardId || parsed.cards?.[0]?.id || 'card_itau',
+        history: Array.isArray(parsed.history) ? parsed.history : []
+      };
+    }
+
+    // Migração suave da v1 preservando URL do script, token, tema e histórico
+    const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
+    const fresh = structuredClone(DEFAULT_STATE);
+    if (legacyRaw) {
+      const legacy = JSON.parse(legacyRaw);
+      if (legacy?.settings?.scriptUrl) fresh.settings.scriptUrl = legacy.settings.scriptUrl;
+      if (legacy?.settings?.scriptToken) fresh.settings.scriptToken = legacy.settings.scriptToken;
+      if (legacy?.settings?.theme) fresh.settings.theme = legacy.settings.theme;
+      if (Array.isArray(legacy?.history) && legacy.history.length > 0) {
+        fresh.history = legacy.history;
+      }
+    }
+    return fresh;
   } catch {
     return structuredClone(DEFAULT_STATE);
   }
@@ -127,10 +155,11 @@ export const store = {
     persist();
   },
 
-  upsertSheetPreset({ id, alias, spreadsheetIdOrUrl, sheetName }) {
+  upsertSheetPreset({ id, alias, spreadsheetIdOrUrl, sheetName, syncMode }) {
     const cleanAlias = String(alias || '').trim() || 'Nova Planilha';
-    const cleanSheetName = String(sheetName || '').trim() || 'Compras';
+    const cleanSheetName = String(sheetName || '').trim() || 'Registro_App';
     const cleanInput = String(spreadsheetIdOrUrl || '').trim();
+    const cleanMode = syncMode === 'tabela_unica' ? 'tabela_unica' : 'dashboard_mensal';
     const sheets = [...state.settings.sheets];
 
     if (id) {
@@ -140,7 +169,8 @@ export const store = {
           ...sheets[idx],
           alias: cleanAlias,
           spreadsheetIdOrUrl: cleanInput,
-          sheetName: cleanSheetName
+          sheetName: cleanSheetName,
+          syncMode: cleanMode
         };
       }
       state = { ...state, settings: { ...state.settings, sheets } };
@@ -153,7 +183,8 @@ export const store = {
       id: newId,
       alias: cleanAlias,
       spreadsheetIdOrUrl: cleanInput,
-      sheetName: cleanSheetName
+      sheetName: cleanSheetName,
+      syncMode: cleanMode
     });
     state = {
       ...state,
@@ -243,12 +274,13 @@ export const store = {
       ...purchase,
       targetSheetAlias: activeSheet.alias,
       targetSpreadsheetId: extractSpreadsheetId(activeSheet.spreadsheetIdOrUrl),
-      targetSheetName: activeSheet.sheetName || 'Compras',
+      targetSheetName: activeSheet.sheetName || 'Registro_App',
+      targetSyncMode: activeSheet.syncMode || 'dashboard_mensal',
       syncStatus: purchase.syncStatus || 'pending',
       syncError: purchase.syncError || null,
+      syncDetail: purchase.syncDetail || null,
       sheetRow: purchase.sheetRow || null
     };
-    // Limita histórico local a 300 itens mais recentes
     state = {
       ...state,
       history: [record, ...state.history].slice(0, 300)

@@ -1,5 +1,6 @@
 /**
  * Tela principal: Formulário mobile-first rápido para registrar compras com uma mão.
+ * Compatível com o "Dashboard de Gastos 2027" (Descrição, Cartão/Aba, Parcelas e Divisão).
  */
 
 import { store, CARD_COLORS } from '../state/store.js';
@@ -27,21 +28,24 @@ function createInitialDraft() {
   const state = store.getState();
   const defaultCard =
     state.cards.find((c) => c.id === state.lastCardId) || state.cards[0];
+  const firstPerson = state.people[0] || 'Alexandre';
+  const secondPerson = state.people[1] || 'Paloma';
 
   return {
     date: getTodayISO(),
+    description: '',
     cardId: defaultCard ? defaultCard.id : '',
     modality: 'Crédito', // 'Crédito' | 'Débito'
     amountCents: 0,
     paymentType: 'À vista', // 'À vista' | 'Parcelado'
     installments: 2,
-    forWhom: 'Eu',
+    forWhom: firstPerson,
     splitType: 'Pago por uma pessoa só', // 'Pago por uma pessoa só' | 'Dividido'
     splitMode: 'amount', // 'amount' | 'percent'
     isEqualSplit: true,
     splitParts: [
-      { name: 'Eu', amountCents: 0, percent: 50 },
-      { name: '', amountCents: 0, percent: 50 }
+      { name: firstPerson, amountCents: 0, percent: 50 },
+      { name: secondPerson, amountCents: 0, percent: 50 }
     ],
     showQuickCardForm: false,
     isSubmitting: false
@@ -52,9 +56,9 @@ let draft = createInitialDraft();
 
 export function renderPurchaseForm(root, { isOnline, onOpenSettings, onSaved }) {
   const state = store.getState();
+  const activeSheet = store.getActiveSheet();
   const hasScript = Boolean(state.settings.scriptUrl);
 
-  // Garante que o cartão selecionado ainda existe
   if (!state.cards.some((c) => c.id === draft.cardId) && state.cards[0]) {
     draft.cardId = state.cards[0].id;
   }
@@ -111,14 +115,16 @@ export function renderPurchaseForm(root, { isOnline, onOpenSettings, onSaved }) 
     ? 'Salvar Localmente (Configurar Sheets)'
     : 'Salvar na Planilha';
 
+  const isDashboardMode = (activeSheet.syncMode || 'dashboard_mensal') === 'dashboard_mensal';
+
   root.innerHTML = `
     ${
       !hasScript
         ? `
       <div class="setup-banner">
         <div class="setup-banner-text">
-          <strong>Conecte sua planilha do Google Sheets</strong>
-          Compras salvas agora ficam na fila local e sobem assim que você colar o link em Ajustes.
+          <strong>Conecte sua planilha "${escapeHtml(activeSheet.alias)}"</strong>
+          Cole a URL do Google Apps Script em Ajustes para gravar automaticamente nas abas mensais.
         </div>
         <button type="button" class="btn btn-secondary btn-sm" id="banner-open-settings">
           Configurar
@@ -141,7 +147,7 @@ export function renderPurchaseForm(root, { isOnline, onOpenSettings, onSaved }) 
             id="input-amount"
             type="text"
             inputmode="numeric"
-            enterkeyhint="done"
+            enterkeyhint="next"
             class="amount-input"
             placeholder="0,00"
             value="${draft.amountCents > 0 ? formatCentsToInput(draft.amountCents) : ''}"
@@ -158,8 +164,21 @@ export function renderPurchaseForm(root, { isOnline, onOpenSettings, onSaved }) 
         </div>
       </div>
 
-      <!-- 2. Data e Cartão -->
+      <!-- 2. Descrição, Data e Cartão/Aba -->
       <div class="card mt-12">
+        <div class="field-group">
+          <label class="field-label" for="input-description">${icons.edit(14)} Descrição da despesa</label>
+          <input
+            id="input-description"
+            type="text"
+            enterkeyhint="done"
+            class="input"
+            placeholder="Ex: Farmácia, Mercado, Prime video, Aluguel..."
+            maxlength="80"
+            value="${escapeHtml(draft.description)}"
+          />
+        </div>
+
         <div class="field-group">
           <label class="field-label" for="input-date">${icons.calendar(14)} Data</label>
           <div class="date-row">
@@ -175,7 +194,7 @@ export function renderPurchaseForm(root, { isOnline, onOpenSettings, onSaved }) 
 
         <div class="field-group">
           <div class="field-label-row">
-            <span class="field-label">${icons.creditCard(14)} Cartão utilizado</span>
+            <span class="field-label">${icons.creditCard(14)} Cartão / Aba de destino</span>
           </div>
           <div class="chip-list">
             ${cardsHtml}
@@ -191,7 +210,7 @@ export function renderPurchaseForm(root, { isOnline, onOpenSettings, onSaved }) 
                 type="text"
                 id="quick-card-name"
                 class="input input-sm"
-                placeholder="Nome do cartão (ex: Bradesco)"
+                placeholder="Nome do cartão ou aba"
                 maxlength="32"
               />
               <button type="button" class="btn btn-secondary btn-sm" id="btn-save-quick-card">
@@ -204,7 +223,7 @@ export function renderPurchaseForm(root, { isOnline, onOpenSettings, onSaved }) 
         </div>
       </div>
 
-      <!-- 3. Modalidade e Pagamento (com regra condicional de parcelamento) -->
+      <!-- 3. Modalidade e Pagamento -->
       <div class="card mt-12">
         <div class="field-group">
           <span class="field-label">Modalidade</span>
@@ -293,6 +312,11 @@ export function renderPurchaseForm(root, { isOnline, onOpenSettings, onSaved }) 
                   <strong>${draft.installments}x de ${formatBRL(installmentValue)}</strong>
                 </div>
               </div>
+              ${
+                isDashboardMode
+                  ? `<div class="field-hint mt-8">No Dashboard, cada parcela será distribuída automaticamente no mês correspondente.</div>`
+                  : ''
+              }
             </div>
           `
               : ''
@@ -300,15 +324,15 @@ export function renderPurchaseForm(root, { isOnline, onOpenSettings, onSaved }) 
         </div>
       </div>
 
-      <!-- 4. Para quem e Divisão de pagamento -->
+      <!-- 4. Responsável / Para quem e Divisão -->
       <div class="card mt-12">
         <div class="field-group">
-          <label class="field-label" for="input-for-whom">${icons.user(14)} Para quem foi a compra</label>
+          <label class="field-label" for="input-for-whom">${icons.user(14)} Para quem foi a compra (Responsável)</label>
           <input
             id="input-for-whom"
             type="text"
             class="input"
-            placeholder="Ex: Eu, Casa, Mãe..."
+            placeholder="Ex: Alexandre, Paloma..."
             value="${escapeHtml(draft.forWhom)}"
           />
           <div class="chip-list" id="for-whom-chips">
@@ -337,7 +361,14 @@ export function renderPurchaseForm(root, { isOnline, onOpenSettings, onSaved }) 
 
           ${
             draft.splitType === 'Dividido'
-              ? `<div class="sub-panel" id="split-editor-mount"></div>`
+              ? `
+                <div class="sub-panel" id="split-editor-mount"></div>
+                ${
+                  isDashboardMode
+                    ? `<div class="field-hint mt-8" id="split-dashboard-hint">Divisão 50/50 lança como <strong>"Dividir"</strong> no Dashboard; divisão desigual lança uma linha por pessoa.</div>`
+                    : ''
+                }
+              `
               : ''
           }
         </div>
@@ -367,6 +398,11 @@ export function renderPurchaseForm(root, { isOnline, onOpenSettings, onSaved }) 
   // --- Event Listeners ---
   root.querySelector('#banner-open-settings')?.addEventListener('click', onOpenSettings);
 
+  // Descrição sem perder foco
+  root.querySelector('#input-description')?.addEventListener('input', (e) => {
+    draft.description = e.target.value;
+  });
+
   // Valor com máscara de moeda em tempo real sem perder foco
   const amountInput = root.querySelector('#input-amount');
   const clearAmountBtn = root.querySelector('#btn-clear-amount');
@@ -378,13 +414,11 @@ export function renderPurchaseForm(root, { isOnline, onOpenSettings, onSaved }) 
       clearAmountBtn.style.visibility = draft.amountCents > 0 ? 'visible' : 'hidden';
     }
 
-    // Atualiza cálculo de parcela
     const calcEl = root.querySelector('#installment-calc-display strong');
     if (calcEl && draft.paymentType === 'Parcelado') {
       calcEl.textContent = `${draft.installments}x de ${formatBRL(reais / draft.installments)}`;
     }
 
-    // Atualiza divisão em tempo real
     if (draft.splitType === 'Dividido') {
       if (draft.isEqualSplit) {
         draft.splitParts = applyEqualSplit(draft.splitParts, draft.amountCents);
@@ -544,16 +578,20 @@ export function renderPurchaseForm(root, { isOnline, onOpenSettings, onSaved }) 
       const next = btn.dataset.splitType;
       draft.splitType = next;
       if (next === 'Dividido') {
-        // Inicializa com 2 pessoas divididas igualmente
-        const secondDefault =
-          draft.forWhom.trim() && draft.forWhom.trim().toLowerCase() !== 'eu'
+        const people = store.getState().people;
+        const first = people[0] || 'Alexandre';
+        const second =
+          draft.forWhom.trim() && draft.forWhom.trim().toLowerCase() !== first.toLowerCase()
             ? draft.forWhom.trim()
-            : state.people.find((p) => p.toLowerCase() !== 'eu') || '';
-        const currentHasNames = draft.splitParts.some((p) => p.name && p.name !== 'Eu');
-        if (!currentHasNames) {
+            : people[1] || 'Paloma';
+        const hasTwoNamed =
+          draft.splitParts.length >= 2 &&
+          draft.splitParts[0].name.trim() &&
+          draft.splitParts[1].name.trim();
+        if (!hasTwoNamed) {
           draft.splitParts = [
-            { name: 'Eu', amountCents: 0, percent: 50 },
-            { name: secondDefault, amountCents: 0, percent: 50 }
+            { name: first, amountCents: 0, percent: 50 },
+            { name: second, amountCents: 0, percent: 50 }
           ];
         }
         draft.isEqualSplit = true;
@@ -599,13 +637,20 @@ export function renderPurchaseForm(root, { isOnline, onOpenSettings, onSaved }) 
       return;
     }
 
-    const selectedCard = store.getState().cards.find((c) => c.id === draft.cardId);
-    if (!selectedCard) {
-      showToast('Selecione um cartão.', 'warning');
+    const descriptionClean = draft.description.trim();
+    if (!descriptionClean) {
+      showToast('Informe uma descrição para a despesa (ex: Farmácia, Mercado).', 'warning');
+      root.querySelector('#input-description')?.focus();
       return;
     }
 
-    const forWhomClean = draft.forWhom.trim() || 'Eu';
+    const selectedCard = store.getState().cards.find((c) => c.id === draft.cardId);
+    if (!selectedCard) {
+      showToast('Selecione um cartão ou aba.', 'warning');
+      return;
+    }
+
+    const forWhomClean = draft.forWhom.trim() || store.getState().people[0] || 'Alexandre';
 
     if (draft.splitType === 'Dividido') {
       const check = validateSplit(draft.splitParts, draft.amountCents, draft.splitMode);
@@ -626,19 +671,40 @@ export function renderPurchaseForm(root, { isOnline, onOpenSettings, onSaved }) 
         ? `${installments}x de ${formatBRL(amount / installments)}`
         : '1x';
 
+    const normalizedSplitParts =
+      draft.splitType === 'Dividido'
+        ? draft.splitParts
+            .filter((p) => String(p.name || '').trim())
+            .map((p) => {
+              const partCents =
+                draft.splitMode === 'percent'
+                  ? Math.round((draft.amountCents * (Number(p.percent) || 0)) / 100)
+                  : Math.round(p.amountCents || 0);
+              const partPercent =
+                draft.splitMode === 'percent'
+                  ? Number(p.percent || 0)
+                  : draft.amountCents > 0
+                  ? Math.round((partCents / draft.amountCents) * 1000) / 10
+                  : 0;
+              return {
+                name: String(p.name).trim(),
+                amount: centsToReais(partCents),
+                percent: partPercent
+              };
+            })
+        : [];
+
     const splitDetails =
       draft.splitType === 'Dividido'
         ? formatSplitDetailsForSheet(draft.splitParts, draft.amountCents, draft.splitMode)
         : '-';
 
-    // Memoriza nomes usados para sugestões rápidas futuras
     store.rememberPerson(forWhomClean);
-    if (draft.splitType === 'Dividido') {
-      draft.splitParts.forEach((p) => store.rememberPerson(p.name));
-    }
+    normalizedSplitParts.forEach((p) => store.rememberPerson(p.name));
 
     const record = store.addPurchase({
       date: draft.date || getTodayISO(),
+      description: descriptionClean,
       card: selectedCard.name,
       cardColor: selectedCard.color,
       modality: draft.modality,
@@ -648,6 +714,7 @@ export function renderPurchaseForm(root, { isOnline, onOpenSettings, onSaved }) 
       installmentsLabel,
       forWhom: forWhomClean,
       splitType: draft.splitType,
+      splitParts: normalizedSplitParts,
       splitDetails,
       registeredAt: getNowTimestampBR(),
       syncStatus: 'pending'
@@ -658,7 +725,7 @@ export function renderPurchaseForm(root, { isOnline, onOpenSettings, onSaved }) 
     if (!hasConfiguredScript) {
       draft = { ...createInitialDraft(), cardId: selectedCard.id, date: draft.date };
       haptic([20, 40, 20]);
-      showToast('Salvo no histórico local! Configure sua planilha em Ajustes para enviar.', 'warning', 4500);
+      showToast('Salvo no histórico local! Cole a URL do Apps Script em Ajustes para enviar.', 'warning', 4500);
       onSaved();
       return;
     }
@@ -668,14 +735,14 @@ export function renderPurchaseForm(root, { isOnline, onOpenSettings, onSaved }) 
       store.updatePurchaseSync(record.id, {
         syncStatus: 'synced',
         syncError: null,
+        syncDetail: result.message || null,
         sheetRow: result.row || null
       });
       haptic([18, 35, 25]);
       showToast(
-        result.row
-          ? `Gravado na linha ${result.row} (${result.sheetName || record.targetSheetName})!`
-          : 'Compra gravada com sucesso na planilha!',
-        'success'
+        result.message || 'Compra gravada com sucesso na planilha!',
+        result.dashboard?.warning ? 'warning' : 'success',
+        result.dashboard?.warning ? 5500 : 3800
       );
     } catch (err) {
       const isOfflineLike = Boolean(err.isOffline || err.isNetworkError);
@@ -692,7 +759,6 @@ export function renderPurchaseForm(root, { isOnline, onOpenSettings, onSaved }) 
         5000
       );
     } finally {
-      // Reseta para próximo lançamento mantendo cartão selecionado e data
       draft = {
         ...createInitialDraft(),
         cardId: selectedCard.id,

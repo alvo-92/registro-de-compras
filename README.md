@@ -8,19 +8,20 @@ Aplicativo **PWA (Progressive Web App)** mobile-first focado em **Android**, sem
 
 - **Formulário rápido para 1 mão só:**
   - **Valor (R$)** com máscara automática de moeda e teclado numérico.
+  - **Descrição da despesa** (ex.: `Farmácia`, `Mercado`, `Prime video`, `Aluguel`).
   - **Data** preenchida com o dia de hoje + atalhos **Hoje / Ontem**.
-  - **Cartão utilizado** em chips rápidos com cores + cadastro rápido inline ou em Ajustes.
+  - **Cartão / Aba de destino** pré-configurados com as abas da planilha (`Itaú`, `BBrasil`, `Picpay`, `Caixa`, `Bradesco`, `MP`, `C&A`, `Despesas Fixas`, `Despesas Variáveis`) + cadastro rápido.
   - **Modalidade (`Crédito` / `Débito`)** e **Tipo (`À vista` / `Parcelado`)**:
     - Selecionar **Débito** trava automaticamente em **À vista**.
-    - Selecionar **Crédito → Parcelado** exibe o seletor de parcelas (atalhos 2x–12x + até 48x) com cálculo automático do valor de cada parcela.
-  - **Para quem foi a compra** com sugestões rápidas das pessoas frequentes/usadas anteriormente.
+    - Selecionar **Crédito → Parcelado** exibe o seletor de parcelas (atalhos 2x–12x + até 48x) com cálculo automático do valor por parcela e distribuição automática nos meses seguintes do Dashboard.
+  - **Para quem foi a compra (Responsável)** pré-configurado com `Alexandre` e `Paloma` + memorização automática de novos nomes.
   - **Divisão de pagamento (`1 pessoa só` / `Dividido`)**:
-    - Divisão igualitária automática por padrão, editável em **Valor (R$)** ou **Percentual (%)**, com validação de soma exata e botão **Dividir igual**.
-- **Integração flexível com Google Sheets:**
-  - Permite escolher e alternar entre **múltiplas planilhas** (colando o link ou ID do Google Sheets e o nome da aba).
-  - Cria automaticamente a aba e o cabeçalho formatado com as 10 colunas exatas:
-    `Data | Cartão | Modalidade | Valor Total | Tipo (À vista/Parcelado) | Parcelas | Para Quem | Divisão | Detalhes da Divisão | Data/Hora do Registro`
-  - Botão **Testar conexão** direto nas Configurações.
+    - Divisão igualitária 50/50 lança automaticamente como `"Dividir"` no Dashboard; divisão desigual ou com 3+ pessoas lança 1 linha por pessoa com o valor exato.
+- **Integração Gravação Dupla Inteligente com Google Sheets (`Code.gs` v2.0):**
+  - Alimenta automaticamente a aba certa no bloco mensal correspondente (`Jan = A:D`, `Fev = F:I` ... `Dez = BD:BG`) sem precisar mexer nas fórmulas do `Dashboard`.
+  - Mantém também o log completo (11 colunas) na aba `Registro_App`:
+    `Data | Descrição | Cartão | Modalidade | Valor Total | Tipo (À vista/Parcelado) | Parcelas | Para Quem | Divisão | Detalhes da Divisão | Data/Hora do Registro`
+  - Também suporta o modo `Tabela única` para outras planilhas simples e botão **Testar conexão** direto nas Configurações.
 - **Histórico rápido + Fila offline:**
   - Cache local dos lançamentos com resumo do mês, busca, filtros e exportação CSV.
   - Se estiver sem internet, salva na **fila offline** e envia automaticamente assim que a conexão voltar (ou manualmente com 1 toque).

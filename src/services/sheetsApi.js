@@ -1,13 +1,12 @@
 /**
- * Cliente HTTP para a ponte Google Apps Script Web App.
- * Usa Content-Type: text/plain;charset=utf-8 para evitar CORS preflight OPTIONS
- * (que o Google Apps Script não suporta nativamente).
+ * Cliente HTTP para a ponte Google Apps Script Web App v2.0.
+ * Usa Content-Type: text/plain;charset=utf-8 para evitar CORS preflight OPTIONS.
  */
 
 import { extractSpreadsheetId, validateAppsScriptUrl } from '../utils/sheetsUrl.js';
 import { store } from '../state/store.js';
 
-const REQUEST_TIMEOUT_MS = 18000;
+const REQUEST_TIMEOUT_MS = 20000;
 
 async function postToAppsScript(scriptUrl, bodyObj) {
   const check = validateAppsScriptUrl(scriptUrl);
@@ -76,12 +75,19 @@ async function postToAppsScript(scriptUrl, bodyObj) {
 /**
  * Testa a conexão com a planilha configurada.
  */
-export async function testSheetsConnection({ scriptUrl, scriptToken, spreadsheetIdOrUrl, sheetName }) {
+export async function testSheetsConnection({
+  scriptUrl,
+  scriptToken,
+  spreadsheetIdOrUrl,
+  sheetName,
+  syncMode
+}) {
   return postToAppsScript(scriptUrl, {
     action: 'ping',
     token: scriptToken || '',
     spreadsheetId: extractSpreadsheetId(spreadsheetIdOrUrl),
-    sheetName: sheetName || 'Compras'
+    sheetName: sheetName || 'Registro_App',
+    syncMode: syncMode || 'dashboard_mensal'
   });
 }
 
@@ -96,15 +102,18 @@ export async function sendPurchaseToSheets(record) {
     record.targetSpreadsheetId !== undefined
       ? record.targetSpreadsheetId
       : extractSpreadsheetId(activeSheet.spreadsheetIdOrUrl);
-  const sheetName = record.targetSheetName || activeSheet.sheetName || 'Compras';
+  const sheetName = record.targetSheetName || activeSheet.sheetName || 'Registro_App';
+  const syncMode = record.targetSyncMode || activeSheet.syncMode || 'dashboard_mensal';
 
   return postToAppsScript(settings.scriptUrl, {
     action: 'append',
     token: settings.scriptToken || '',
     spreadsheetId,
     sheetName,
+    syncMode,
     purchase: {
       date: record.date,
+      description: record.description || record.card,
       card: record.card,
       modality: record.modality,
       amount: record.amount,
@@ -112,6 +121,7 @@ export async function sendPurchaseToSheets(record) {
       installments: record.installments,
       forWhom: record.forWhom,
       splitType: record.splitType,
+      splitParts: Array.isArray(record.splitParts) ? record.splitParts : [],
       splitDetails: record.splitDetails,
       registeredAt: record.registeredAt
     }
@@ -125,7 +135,7 @@ export async function syncPendingQueue() {
   const { history, settings } = store.getState();
   const pending = history
     .filter((item) => item.syncStatus === 'pending' || item.syncStatus === 'error')
-    .reverse(); // envia da mais antiga para a mais recente
+    .reverse();
 
   if (pending.length === 0) {
     return { synced: 0, failed: 0, total: 0 };
@@ -150,6 +160,7 @@ export async function syncPendingQueue() {
       store.updatePurchaseSync(item.id, {
         syncStatus: 'synced',
         syncError: null,
+        syncDetail: result.message || null,
         sheetRow: result.row || null
       });
       synced++;
@@ -160,7 +171,6 @@ export async function syncPendingQueue() {
         syncStatus: err.isOffline || err.isNetworkError ? 'pending' : 'error',
         syncError: err.message
       });
-      // Se estiver offline, interrompe o loop imediatamente
       if (err.isOffline) break;
     }
   }

@@ -50,7 +50,7 @@ export function renderHeader(root, { isOnline, isSyncing, onOpenSettings, onSync
         <button type="button" class="header-sheet-pill" data-action="open-settings" title="Trocar planilha">
           ${icons.sheet(13)}
           <strong>${escapeHtml(activeSheet.alias)}</strong>
-          <span>• ${escapeHtml(activeSheet.sheetName || 'Compras')}</span>
+          <span>• ${escapeHtml(activeSheet.sheetName || 'Registro_App')}</span>
         </button>
       </div>
     </div>

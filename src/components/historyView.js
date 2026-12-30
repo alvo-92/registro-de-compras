@@ -29,7 +29,9 @@ export function renderHistoryView(root, { isSyncing, onSyncAll, onChanged }) {
     if (filterState.card !== 'all' && item.card !== filterState.card) return false;
     if (filterState.query.trim()) {
       const q = filterState.query.trim().toLowerCase();
-      const hay = `${item.card} ${item.forWhom} ${item.modality} ${item.splitDetails} ${item.targetSheetAlias}`.toLowerCase();
+      const hay = `${item.description || ''} ${item.card} ${item.forWhom} ${item.modality} ${
+        item.splitDetails
+      } ${item.targetSheetAlias}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -70,7 +72,7 @@ export function renderHistoryView(root, { isSyncing, onSyncAll, onChanged }) {
           type="search"
           id="history-search"
           class="input input-sm"
-          placeholder="Buscar por cartão, pessoa ou divisão..."
+          placeholder="Buscar por descrição, cartão ou pessoa..."
           value="${escapeHtml(filterState.query)}"
         />
       </div>
@@ -129,7 +131,6 @@ export function renderHistoryView(root, { isSyncing, onSyncAll, onChanged }) {
     }
   `;
 
-  // Eventos
   root.querySelector('#btn-sync-queue-all')?.addEventListener('click', onSyncAll);
 
   const searchInput = root.querySelector('#history-search');
@@ -159,7 +160,6 @@ export function renderHistoryView(root, { isSyncing, onSyncAll, onChanged }) {
     });
   });
 
-  // Reenviar item individual
   root.querySelectorAll('[data-retry-id]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const id = btn.dataset.retryId;
@@ -173,10 +173,11 @@ export function renderHistoryView(root, { isSyncing, onSyncAll, onChanged }) {
         store.updatePurchaseSync(id, {
           syncStatus: 'synced',
           syncError: null,
+          syncDetail: res.message || null,
           sheetRow: res.row || null
         });
         haptic(20);
-        showToast('Enviado para a planilha com sucesso!', 'success');
+        showToast(res.message || 'Enviado para a planilha com sucesso!', 'success');
       } catch (err) {
         store.updatePurchaseSync(id, {
           syncStatus: err.isOffline || err.isNetworkError ? 'pending' : 'error',
@@ -189,7 +190,6 @@ export function renderHistoryView(root, { isSyncing, onSyncAll, onChanged }) {
     });
   });
 
-  // Remover item do cache local
   root.querySelectorAll('[data-delete-id]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const id = btn.dataset.deleteId;
@@ -201,7 +201,6 @@ export function renderHistoryView(root, { isSyncing, onSyncAll, onChanged }) {
     });
   });
 
-  // Exportar CSV
   root.querySelector('#btn-export-csv')?.addEventListener('click', () => {
     exportHistoryToCsv(store.getState().history);
     showToast('Arquivo CSV exportado!', 'success');
@@ -213,10 +212,12 @@ function renderHistoryItem(item) {
     item.syncStatus === 'synced' ? 'synced' : item.syncStatus === 'pending' ? 'pending' : 'error';
   const statusLabel =
     item.syncStatus === 'synced'
-      ? `Na planilha${item.sheetRow ? ` • Linha ${item.sheetRow}` : ''}`
+      ? item.syncDetail || `Na planilha${item.sheetRow ? ` • Linha ${item.sheetRow}` : ''}`
       : item.syncStatus === 'pending'
       ? 'Fila offline'
       : 'Falha no envio';
+
+  const titlePrimary = item.description ? item.description : item.card;
 
   return `
     <article class="history-item">
@@ -225,15 +226,14 @@ function renderHistoryItem(item) {
           <div class="history-card-badge" style="background:${escapeHtml(item.cardColor || '#10b981')}"></div>
           <div>
             <div class="history-title">
-              <span>${escapeHtml(item.card)}</span>
-              <span class="field-hint">• ${escapeHtml(formatDateFriendly(item.date))} (${escapeHtml(
-                formatDateBR(item.date)
-              )})</span>
+              <span>${escapeHtml(titlePrimary)}</span>
+              <span class="field-hint">• ${escapeHtml(item.card)}</span>
             </div>
             <div class="history-meta">
+              ${escapeHtml(formatDateFriendly(item.date))} (${escapeHtml(formatDateBR(item.date))}) •
               ${escapeHtml(item.modality)} • ${escapeHtml(item.paymentType)}
               ${item.paymentType === 'Parcelado' ? ` (${escapeHtml(item.installmentsLabel)})` : ''}
-              • Para: <strong>${escapeHtml(item.forWhom)}</strong>
+              • <strong>${escapeHtml(item.forWhom)}</strong>
             </div>
           </div>
         </div>
@@ -290,6 +290,7 @@ function renderHistoryItem(item) {
 function exportHistoryToCsv(history) {
   const headers = [
     'Data',
+    'Descrição',
     'Cartão',
     'Modalidade',
     'Valor Total',
@@ -305,6 +306,7 @@ function exportHistoryToCsv(history) {
 
   const rows = history.map((h) => [
     formatDateBR(h.date),
+    h.description || h.card,
     h.card,
     h.modality,
     Number(h.amount || 0).toFixed(2).replace('.', ','),
